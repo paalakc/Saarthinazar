@@ -9,13 +9,15 @@ import { router } from "./app/routes";
 
 import "./styles/index.css";
 
+// ✅ Add this import
+import { RoleProvider } from "./app/context/RoleContext";
+
 ReactDOM.createRoot(
   document.getElementById("root")!
 ).render(
-
   <React.StrictMode>
-
-    <RouterProvider router={router} />
-
+    <RoleProvider>                    {/* ✅ Add this wrapper */}
+      <RouterProvider router={router} />
+    </RoleProvider>
   </React.StrictMode>
 );

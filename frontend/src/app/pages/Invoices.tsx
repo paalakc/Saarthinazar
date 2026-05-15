@@ -30,6 +30,33 @@ function isOverdue(dueDate: string): boolean {
   return new Date(dueDate) < new Date() && new Date(dueDate).toDateString() !== new Date().toDateString();
 }
 
+// =====================================================
+// DOWNLOAD PDF HANDLER
+// =====================================================
+
+async function handleDownloadPDF(invoice: Invoice) {
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:8000/invoices/${invoice.id}/download-pdf`,
+      { method: 'GET' }
+    );
+
+    if (!response.ok) throw new Error('Failed to download');
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${invoice.invoiceNumber}.pdf`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+
+  } catch (error) {
+    console.error(error);
+    alert('Failed to download invoice PDF');
+  }
+}
+
 export default function Invoices() {
   const [filter, setFilter] = useState<'all' | 'paid' | 'unpaid' | 'partial'>('all');
 
@@ -45,48 +72,29 @@ export default function Invoices() {
           <p className="text-slate-600">Track billing and payment status</p>
         </div>
         <button
-  onClick={async () => {
-
-    try {
-
-      const response = await fetch(
-        "http://127.0.0.1:8000/invoices/generate",
-        {
-          method: "POST"
-        }
-      );
-
-      const data = await response.json();
-
-      if (data.status === "success") {
-
-        alert(
-          `${data.generated.length} invoices generated successfully`
-        );
-
-        window.location.reload();
-
-      } else {
-
-        alert("Failed to generate invoices");
-      }
-
-    } catch (error) {
-
-      console.error(error);
-
-      alert("Server error while generating invoice");
-    }
-  }}
-
-  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition flex items-center gap-2"
->
-
-  <FileText className="w-4 h-4" />
-
-  Generate Invoice
-
-</button>
+          onClick={async () => {
+            try {
+              const response = await fetch(
+                "http://127.0.0.1:8000/invoices/generate?financial_year=2025-26",
+                { method: "POST" }
+              );
+              const data = await response.json();
+              if (data.status === "success") {
+                alert(`${data.generated.length} invoices generated successfully`);
+                window.location.reload();
+              } else {
+                alert("Failed to generate invoices");
+              }
+            } catch (error) {
+              console.error(error);
+              alert("Server error while generating invoice");
+            }
+          }}
+          className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition flex items-center gap-2"
+        >
+          <FileText className="w-4 h-4" />
+          Generate Invoice
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -114,30 +122,10 @@ export default function Invoices() {
 
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="p-4 border-b border-slate-200 flex gap-2">
-          <button
-            onClick={() => setFilter('all')}
-            className={`px-4 py-2 rounded-lg text-sm transition ${filter === 'all' ? 'bg-purple-100 text-purple-700' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}
-          >
-            All
-          </button>
-          <button
-            onClick={() => setFilter('paid')}
-            className={`px-4 py-2 rounded-lg text-sm transition ${filter === 'paid' ? 'bg-green-100 text-green-700' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}
-          >
-            Paid
-          </button>
-          <button
-            onClick={() => setFilter('unpaid')}
-            className={`px-4 py-2 rounded-lg text-sm transition ${filter === 'unpaid' ? 'bg-red-100 text-red-700' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}
-          >
-            Unpaid
-          </button>
-          <button
-            onClick={() => setFilter('partial')}
-            className={`px-4 py-2 rounded-lg text-sm transition ${filter === 'partial' ? 'bg-orange-100 text-orange-700' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}
-          >
-            Partial
-          </button>
+          <button onClick={() => setFilter('all')} className={`px-4 py-2 rounded-lg text-sm transition ${filter === 'all' ? 'bg-purple-100 text-purple-700' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>All</button>
+          <button onClick={() => setFilter('paid')} className={`px-4 py-2 rounded-lg text-sm transition ${filter === 'paid' ? 'bg-green-100 text-green-700' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>Paid</button>
+          <button onClick={() => setFilter('unpaid')} className={`px-4 py-2 rounded-lg text-sm transition ${filter === 'unpaid' ? 'bg-red-100 text-red-700' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>Unpaid</button>
+          <button onClick={() => setFilter('partial')} className={`px-4 py-2 rounded-lg text-sm transition ${filter === 'partial' ? 'bg-orange-100 text-orange-700' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>Partial</button>
         </div>
 
         <div className="overflow-x-auto">
@@ -184,7 +172,11 @@ export default function Invoices() {
                         : '—'}
                     </td>
                     <td className="px-6 py-4">
-                      <button className="text-purple-600 hover:text-purple-700 transition flex items-center gap-1 text-sm">
+                      {/* ✅ DOWNLOAD PDF BUTTON */}
+                      <button
+                        onClick={() => handleDownloadPDF(invoice)}
+                        className="text-purple-600 hover:text-purple-700 transition flex items-center gap-1 text-sm"
+                      >
                         <Download className="w-4 h-4" />
                         Download
                       </button>

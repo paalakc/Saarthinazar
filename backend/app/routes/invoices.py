@@ -9,12 +9,18 @@ from fastapi import (
     Query
 )
 
+from fastapi.responses import StreamingResponse
+
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 
 from app.models.invoice import Invoice
 from app.models.team import Team
+
+from app.invoice_generator import generate_invoice_pdf
+
+import io
 
 router = APIRouter(prefix="/invoices")
 
@@ -182,3 +188,77 @@ def update_payment_status(
 
         "status": "success"
     }
+
+
+# =====================================================
+# DOWNLOAD INVOICE AS PDF
+# =====================================================
+
+@router.get("/{invoice_id}/download-pdf")
+def download_invoice_pdf(
+
+    invoice_id: int,
+
+    db: Session = Depends(get_db)
+):
+
+    invoice = (
+
+        db.query(Invoice)
+
+        .filter(Invoice.id == invoice_id)
+
+        .first()
+    )
+
+    if not invoice:
+
+        return {"status": "error", "message": "Invoice not found"}
+
+    data = {
+
+        "invoice_no": invoice.invoice_number,
+
+        "date": invoice.created_at.strftime("%d-%b-%Y") if invoice.created_at else "",
+
+        "bill_to": {
+            "name": invoice.partner_name,
+            "address": "",
+            "phone": "",
+            "email": ""
+        },
+
+        "items": [
+            {
+                "description": "Naukri Job Portal Charges",
+                "hsn": "998311",
+                "amount": invoice.amount
+            }
+        ],
+
+        "igst": invoice.gst_amount,
+
+        "total": invoice.total_amount,
+
+        "gstin": "27AACCT6635P1ZP",
+
+        "pan": "AACCT6635P",
+
+        "msme": "UDYAM-MH-19-0067990",
+
+        "bank_name": "HDFC Bank",
+
+        "account_no": "04062020001964",
+
+        "ifsc": "HDFC0000406"
+    }
+
+    pdf_bytes = generate_invoice_pdf(data)
+
+    return StreamingResponse(
+        io.BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=invoice_{invoice.invoice_number}.pdf"
+        }
+    )
